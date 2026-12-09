@@ -12,6 +12,8 @@ SDDM_SRC := build/sddm/pawn-cyberpunk
 SDDM_DIR := /usr/share/sddm/themes/pawn-cyberpunk
 SDDM_CONF := /etc/sddm.conf.d/zz-pawn-cyberpunk.conf
 BINDIR   ?= $(HOME)/.local/bin
+# the theme generator, for pawn-wallpaper --stylize when run from BINDIR
+LIBDIR   ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/pawn-cyberpunk-kde
 BINS     := pawn-wallpaper
 
 .DEFAULT_GOAL := help
@@ -80,12 +82,16 @@ uninstall: bin-uninstall
 
 # --- commands --------------------------------------------------------------
 bin-install: install-files
-	@mkdir -p $(BINDIR)
+	@mkdir -p $(BINDIR) $(LIBDIR)/style
+	@rm -rf $(LIBDIR)/pawnkde && cp -r pawnkde $(LIBDIR)/pawnkde && rm -rf $(LIBDIR)/pawnkde/__pycache__
+	@cp style/tokens.json $(LIBDIR)/style/tokens.json
 	@for b in $(BINS); do install -m 755 bin/$$b $(BINDIR)/$$b && echo "installed $(BINDIR)/$$b"; done
 	@case ":$$PATH:" in *":$(BINDIR):"*) ;; *) echo "note: $(BINDIR) is not on your PATH";; esac
 
 bin-uninstall:
 	@for b in $(BINS); do rm -f $(BINDIR)/$$b; done
+	@rm -rf $(LIBDIR)/pawnkde $(LIBDIR)/style
+	@[ -d $(LIBDIR)/styled ] && echo "kept your stylized wallpapers in $(LIBDIR)/styled" || true
 
 status:
 	$(PY) tools/kde.py status

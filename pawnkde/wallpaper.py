@@ -5,12 +5,57 @@ import json
 import shutil
 import subprocess
 
-from .common import Out
+from .common import Out, rgb
 
 SIZES = [(1920, 1080), (2560, 1440), (3840, 2160), (1920, 1200), (2560, 1600)]
 
 
-def svg(t: dict, w: int, h: int, scale: float = 1.0, mark: bool = True) -> str:
+def gradient_map(t: dict, steps: int = 17) -> dict[str, str]:
+    """feComponentTransfer tables mapping luminance onto the Pawn ramp:
+    void -> page -> deep cyan fill -> neon -> near white."""
+    s, a = t["dark"]["surface"], t["dark"]["accent"]
+    fill_hex = t["dark"]["fill"]["primary"]
+    stops = [(0.0, s["void"]), (0.1, s["page"]), (0.5, fill_hex), (0.85, a["neon"]), (1.0, "#e9fbff")]
+    tables: dict[str, list[str]] = {"R": [], "G": [], "B": []}
+    for i in range(steps):
+        x = i / (steps - 1)
+        for (x0, c0), (x1, c1) in zip(stops, stops[1:]):
+            if x0 <= x <= x1:
+                f = (x - x0) / (x1 - x0)
+                c = [(p + (q - p) * f) / 255 for p, q in zip(rgb(c0), rgb(c1))]
+                break
+        for ch, v in zip("RGB", c):
+            tables[ch].append(f"{v:.3f}")
+    return {k: " ".join(v) for k, v in tables.items()}
+
+
+def photo_layer(t: dict, href: str, strength: float) -> tuple[str, str]:
+    """(defs, body) that grade an image into the Pawn palette.
+
+    The image is gradient-mapped through the cyan ramp, then `strength` of
+    that is mixed over the original (1 = pure duotone, 0 = untouched)."""
+    tb = gradient_map(t)
+    k = max(0.0, min(1.0, strength))
+    defs = f"""
+    <filter id="grade" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" type="matrix" result="lum"
+        values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>
+      <feComponentTransfer in="lum" result="mapped">
+        <feFuncR type="table" tableValues="{tb['R']}"/>
+        <feFuncG type="table" tableValues="{tb['G']}"/>
+        <feFuncB type="table" tableValues="{tb['B']}"/>
+      </feComponentTransfer>
+      <feComposite in="mapped" in2="SourceGraphic" operator="arithmetic" k1="0" k2="{k:.3f}" k3="{1 - k:.3f}" k4="0"/>
+    </filter>"""
+    body = f"""
+  <image href="{href}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" filter="url(#grade)"/>"""
+    return defs, body
+
+
+def svg(t: dict, w: int, h: int, scale: float = 1.0, mark: bool = True,
+        photo: str | None = None, strength: float = 0.85) -> str:
+    """The PawnGrid wallpaper; with `photo` (an image href, e.g. a data: URI)
+    the grid, scanlines, vignette and mark are laid over that image instead."""
     s = t["dark"]["surface"]
     neon = t["dark"]["accent"]["neon"]
     hot = t["dark"]["accent"]["hot"]
@@ -18,6 +63,7 @@ def svg(t: dict, w: int, h: int, scale: float = 1.0, mark: bool = True) -> str:
     g = tex["grid_size"] * scale
     sp = tex["scanline_period"] * scale
     mono = t["type"]["mono"]
+    photo_defs, photo_body = photo_layer(t, photo, strength) if photo else ("", "")
     fs = round(h * 0.022)
     mark_svg = ""
     if mark:
@@ -61,9 +107,9 @@ def svg(t: dict, w: int, h: int, scale: float = 1.0, mark: bool = True) -> str:
     <filter id="glow" x="-20%" y="-50%" width="140%" height="200%">
       <feGaussianBlur stdDeviation="{3 * scale:g}" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
+    </filter>{photo_defs}
   </defs>
-  <rect width="100%" height="100%" fill="url(#base)"/>
+  {photo_body or '<rect width="100%" height="100%" fill="url(#base)"/>'}
   <rect width="100%" height="100%" fill="url(#haze)"/>
   <rect width="100%" height="100%" fill="url(#haze2)"/>
   <rect width="100%" height="100%" fill="url(#grid)"/>

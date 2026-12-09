@@ -1,52 +1,211 @@
-#!/usr/bin/env bash
-# pawn-wallpaper: set the Pawn Cyberpunk grid as the desktop background.
-#
-#   pawn-wallpaper            apply PawnGrid on every screen (saves the current one first)
-#   pawn-wallpaper --restore  put back the wallpaper saved before the last apply
-#   pawn-wallpaper --help
-#
-# Installed by `make bin-install` (from the pawn-cyberpunk-kde repo) into ~/.local/bin.
-set -euo pipefail
+#!/usr/bin/env python3
+"""pawn-wallpaper: Pawn Cyberpunk desktop backgrounds for KDE Plasma.
 
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
-CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/pawn-cyberpunk-kde"
-WALL="$DATA/wallpapers/PawnGrid"
-SAVED="$STATE/wallpaper.prev"
+  pawn-wallpaper                    set the Pawn grid on every screen
+  pawn-wallpaper --stylize [IMAGE]  turn IMAGE (default: the current wallpaper)
+                                    into the Pawn style and set it
+      --strength 0..1               how much of the cyan grade (default 0.85)
+      --no-mark                     leave out the // PAWN mark
+      --size WxH                    output size (default: your largest screen)
+      --no-apply                    only render; print the file path
+  pawn-wallpaper --restore          put back the wallpaper you had before
 
-die() { echo "pawn-wallpaper: $*" >&2; exit 1; }
+The first time either one changes your background, your own wallpaper is
+saved; --restore brings it back. Installed by `make bin-install`.
+"""
+from __future__ import annotations
 
-command -v plasma-apply-wallpaperimage >/dev/null \
-  || die "plasma-apply-wallpaperimage not found (KDE Plasma 6, package plasma-workspace)"
+import argparse
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
-current() {
-  local rc="$CONF/plasma-org.kde.plasma.desktop-appletsrc"
-  [[ -f $rc ]] && grep -m1 '^Image=' "$rc" | cut -d= -f2- || true
-}
+HOME = Path.home()
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "pawn-cyberpunk-kde"
+GRID = DATA / "wallpapers/PawnGrid"
+STYLED = DATA / "pawn-cyberpunk-kde/styled"
+SAVED = STATE / "wallpaper.prev"
+MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+        ".svg": "image/svg+xml", ".gif": "image/gif", ".bmp": "image/bmp"}
 
-case "${1:-}" in
-  -h|--help)
-    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
-    ;;
-  --restore)
-    [[ -s $SAVED ]] || die "nothing saved yet: run pawn-wallpaper first"
-    prev=$(<"$SAVED")
-    plasma-apply-wallpaperimage "$prev"
-    echo "restored: $prev"
-    ;;
-  "")
-    [[ -f $WALL/metadata.json ]] \
-      || die "$WALL is not installed: run 'make install-files' in the pawn-cyberpunk-kde repo"
-    prev=$(current)
-    # keep the user's own wallpaper; don't overwrite it with PawnGrid on a re-run
-    if [[ -n $prev && $prev != *PawnGrid* ]]; then
-      mkdir -p "$STATE"
-      printf '%s\n' "$prev" >"$SAVED"
-    fi
-    plasma-apply-wallpaperimage "$WALL"
-    echo "applied: Pawn Cyberpunk grid  (undo: pawn-wallpaper --restore)"
-    ;;
-  *)
-    die "unknown option '$1' (try --help)"
-    ;;
-esac
+
+def die(msg: str) -> None:
+    print(f"pawn-wallpaper: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def need(exe: str, pkg: str) -> str:
+    path = shutil.which(exe)
+    if not path:
+        die(f"{exe} not found (package {pkg})")
+    return path
+
+
+def theme_lib():
+    """Import pawnkde from the repo checkout this script sits in, else from
+    the copy `make bin-install` puts in ~/.local/share/pawn-cyberpunk-kde."""
+    here = Path(__file__).resolve().parent.parent
+    for root in (here, DATA / "pawn-cyberpunk-kde"):
+        if (root / "pawnkde/wallpaper.py").is_file() and (root / "style/tokens.json").is_file():
+            sys.path.insert(0, str(root))
+            from pawnkde import common, wallpaper  # noqa: E402
+            return common, wallpaper
+    die("theme files not found: run 'make bin-install' in the pawn-cyberpunk-kde repo")
+
+
+def current() -> str | None:
+    rc = CONF / "plasma-org.kde.plasma.desktop-appletsrc"
+    if rc.is_file():
+        for line in rc.read_text(errors="replace").splitlines():
+            if line.startswith("Image="):
+                v = line.split("=", 1)[1]
+                return v[7:] if v.startswith("file://") else v
+    return None
+
+
+def ours(path: str | None) -> bool:
+    return bool(path) and (Path(path).resolve() == GRID.resolve() or str(STYLED) in str(Path(path).resolve()))
+
+
+def save_current() -> None:
+    cur = current()
+    if cur and not ours(cur):
+        STATE.mkdir(parents=True, exist_ok=True)
+        SAVED.write_text(cur + "\n")
+
+
+def apply(target: Path | str) -> None:
+    subprocess.run([need("plasma-apply-wallpaperimage", "plasma-workspace"), str(target)], check=True)
+
+
+def package_image(pkg: Path) -> Path | None:
+    """Largest image inside a wallpaper package (contents/images*)."""
+    found = [p for d in ("contents/images", "contents/images_dark") for p in (pkg / d).glob("*")
+             if p.suffix.lower() in MIME]
+    def area(p: Path) -> int:
+        m = re.match(r"(\d+)x(\d+)", p.stem)
+        return int(m[1]) * int(m[2]) if m else 0
+    return max(found, key=area, default=None)
+
+
+def source_image(arg: str | None) -> Path:
+    if arg:
+        p = Path(arg).expanduser()
+    else:
+        cur = current()
+        if ours(cur):
+            # restyling our own output would stack the effect: go back to the original
+            cur = SAVED.read_text().strip() if SAVED.is_file() else None
+            if not cur:
+                die("the current wallpaper is already Pawn-styled; pass an image: --stylize IMAGE")
+        if not cur:
+            die("could not read the current wallpaper; pass an image: --stylize IMAGE")
+        p = Path(cur)
+    if p.is_dir():
+        img = package_image(p)
+        if not img:
+            die(f"no image found in wallpaper package {p}")
+        p = img
+    if not p.is_file():
+        die(f"not an image file: {p}")
+    if p.suffix.lower() not in MIME:
+        die(f"unsupported image type {p.suffix} (use jpg, png, webp, svg, gif or bmp)")
+    return p
+
+
+def screen_size() -> tuple[int, int]:
+    exe = shutil.which("kscreen-doctor")
+    if exe:
+        try:
+            d = json.loads(subprocess.run([exe, "-j"], capture_output=True, text=True, timeout=5).stdout)
+            sizes = []
+            for o in d.get("outputs", []):
+                if not o.get("enabled"):
+                    continue
+                for m in o.get("modes", []):
+                    if m.get("id") == o.get("currentModeId"):
+                        sizes.append((m["size"]["width"], m["size"]["height"]))
+            if sizes:
+                return max(sizes, key=lambda s: s[0] * s[1])
+        except (ValueError, KeyError, subprocess.SubprocessError, OSError):
+            pass
+    return 3840, 2160
+
+
+def stylize(args: argparse.Namespace) -> None:
+    common, wallpaper = theme_lib()
+    rsvg = need("rsvg-convert", "librsvg")
+    src = source_image(args.image)
+    w, h = args.size or screen_size()
+    uri = f"data:{MIME[src.suffix.lower()]};base64," + base64.b64encode(src.read_bytes()).decode()
+    doc = wallpaper.svg(common.load_tokens(), w, h, scale=h / 1080, mark=not args.no_mark,
+                        photo=uri, strength=args.strength)
+    STYLED.mkdir(parents=True, exist_ok=True)
+    out = STYLED / f"{src.stem}-pawn-{w}x{h}.png"
+    with tempfile.NamedTemporaryFile("w", suffix=".svg", delete=False) as f:
+        f.write(doc)
+    try:
+        subprocess.run([rsvg, "-w", str(w), "-h", str(h), "-o", str(out), f.name], check=True)
+    finally:
+        os.unlink(f.name)
+    if args.no_apply:
+        print(out)
+        return
+    save_current()
+    apply(out)
+    print(f"applied: {src.name} in Pawn style  ({out})\nundo: pawn-wallpaper --restore")
+
+
+def parse_size(v: str) -> tuple[int, int]:
+    m = re.fullmatch(r"(\d+)[x×](\d+)", v)
+    if not m:
+        raise argparse.ArgumentTypeError("use WIDTHxHEIGHT, e.g. 2560x1440")
+    return int(m[1]), int(m[2])
+
+
+def parse_strength(v: str) -> float:
+    f = float(v)
+    if not 0 <= f <= 1:
+        raise argparse.ArgumentTypeError("between 0 and 1")
+    return f
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="pawn-wallpaper", description=__doc__.split("\n\n")[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n", 2)[2])
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("-s", "--stylize", dest="image", nargs="?", const="", default=None, metavar="IMAGE")
+    mode.add_argument("--restore", action="store_true")
+    ap.add_argument("--strength", type=parse_strength, default=0.85)
+    ap.add_argument("--no-mark", action="store_true")
+    ap.add_argument("--size", type=parse_size)
+    ap.add_argument("--no-apply", action="store_true")
+    args = ap.parse_args()
+
+    if args.restore:
+        if not SAVED.is_file() or not SAVED.read_text().strip():
+            die("nothing saved yet: run pawn-wallpaper first")
+        prev = SAVED.read_text().strip()
+        apply(prev)
+        print(f"restored: {prev}")
+    elif args.image is not None:
+        args.image = args.image or None
+        stylize(args)
+    else:
+        if not (GRID / "metadata.json").is_file():
+            die(f"{GRID} is not installed: run 'make install-files' in the pawn-cyberpunk-kde repo")
+        save_current()
+        apply(GRID)
+        print("applied: Pawn Cyberpunk grid  (undo: pawn-wallpaper --restore)")
+
+
+if __name__ == "__main__":
+    main()

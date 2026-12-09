@@ -35,9 +35,13 @@ make sddm-install   # optional: login screen (sudo)
 `make install` also puts `pawn-wallpaper` in `~/.local/bin` (`make bin-install` does only that; `BINDIR=...` to change the folder).
 
 ```bash
-pawn-wallpaper            # set the Pawn grid as the background on every screen
-pawn-wallpaper --restore  # back to the wallpaper you had before
+pawn-wallpaper                  # set the Pawn grid as the background on every screen
+pawn-wallpaper --stylize        # turn your current wallpaper into the Pawn style
+pawn-wallpaper --stylize IMAGE  # ... or any image
+pawn-wallpaper --restore        # back to the wallpaper you had before
 ```
+
+`--stylize` maps the image through the Pawn cyan ramp, then adds the grid, scanlines, vignette and the `// PAWN` mark. It renders at your largest screen's size into `~/.local/share/pawn-cyberpunk-kde/styled/`. Options: `--strength 0..1` (how much of the grade; default 0.85), `--no-mark`, `--size WxH`, `--no-apply` (render only). Running it again on a stylized wallpaper restyles the original, so the effect doesn't stack.
 
 ## Other targets
 
