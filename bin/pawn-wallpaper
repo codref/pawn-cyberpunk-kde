@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# pawn-wallpaper: set the Pawn Cyberpunk grid as the desktop background.
+#
+#   pawn-wallpaper            apply PawnGrid on every screen (saves the current one first)
+#   pawn-wallpaper --restore  put back the wallpaper saved before the last apply
+#   pawn-wallpaper --help
+#
+# Installed by `make bin-install` (from the pawn-cyberpunk-kde repo) into ~/.local/bin.
+set -euo pipefail
+
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/pawn-cyberpunk-kde"
+WALL="$DATA/wallpapers/PawnGrid"
+SAVED="$STATE/wallpaper.prev"
+
+die() { echo "pawn-wallpaper: $*" >&2; exit 1; }
+
+command -v plasma-apply-wallpaperimage >/dev/null \
+  || die "plasma-apply-wallpaperimage not found (KDE Plasma 6, package plasma-workspace)"
+
+current() {
+  local rc="$CONF/plasma-org.kde.plasma.desktop-appletsrc"
+  [[ -f $rc ]] && grep -m1 '^Image=' "$rc" | cut -d= -f2- || true
+}
+
+case "${1:-}" in
+  -h|--help)
+    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  --restore)
+    [[ -s $SAVED ]] || die "nothing saved yet: run pawn-wallpaper first"
+    prev=$(<"$SAVED")
+    plasma-apply-wallpaperimage "$prev"
+    echo "restored: $prev"
+    ;;
+  "")
+    [[ -f $WALL/metadata.json ]] \
+      || die "$WALL is not installed: run 'make install-files' in the pawn-cyberpunk-kde repo"
+    prev=$(current)
+    # keep the user's own wallpaper; don't overwrite it with PawnGrid on a re-run
+    if [[ -n $prev && $prev != *PawnGrid* ]]; then
+      mkdir -p "$STATE"
+      printf '%s\n' "$prev" >"$SAVED"
+    fi
+    plasma-apply-wallpaperimage "$WALL"
+    echo "applied: Pawn Cyberpunk grid  (undo: pawn-wallpaper --restore)"
+    ;;
+  *)
+    die "unknown option '$1' (try --help)"
+    ;;
+esac
