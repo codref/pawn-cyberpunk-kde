@@ -8,6 +8,9 @@
 
 PY       ?= python3
 LAYERS   ?=
+# VARIANT=carbon applies the graphite, lower-contrast variant
+VARIANT  ?=
+VARIANT_FLAG := $(if $(VARIANT),--variant $(VARIANT),)
 SDDM_SRC := build/sddm/pawn-cyberpunk
 SDDM_DIR := /usr/share/sddm/themes/pawn-cyberpunk
 SDDM_CONF := /etc/sddm.conf.d/zz-pawn-cyberpunk.conf
@@ -28,7 +31,8 @@ help:
 	@echo "  make deps            report missing packages"
 	@echo "  make deps-install    sudo pacman -S --needed for the missing ones"
 	@echo "  make apply LAYERS=\"colors plasma\"   apply some layers only"
-	@echo "                       layers: colors plasma kvantum aurorae konsole fonts wallpaper splash"
+	@echo "  make apply VARIANT=carbon   graphite variant, softer contrast (also: make install VARIANT=carbon)"
+	@echo "                       layers: colors plasma kvantum aurorae konsole fonts icons wallpaper splash"
 	@echo "  make restore         back to your settings from before the first apply"
 	@echo "  make uninstall       restore, then remove the installed files"
 	@echo "  make bin-install     put the pawn-wallpaper command in $(BINDIR)"
@@ -43,7 +47,7 @@ help:
 
 # --- the one-shot path ---------------------------------------------------
 install: deps build install-files bin-install
-	$(PY) tools/kde.py apply $(LAYERS)
+	$(PY) tools/kde.py apply $(VARIANT_FLAG) $(LAYERS)
 	@echo
 	@echo "Pawn Cyberpunk is applied. Restart open apps to pick up the widget style."
 	@echo "Login screen: make sddm-install   ·   undo: make restore"
@@ -72,7 +76,7 @@ install-files: build
 	$(PY) tools/kde.py install
 
 apply:
-	$(PY) tools/kde.py apply $(LAYERS)
+	$(PY) tools/kde.py apply $(VARIANT_FLAG) $(LAYERS)
 
 restore:
 	$(PY) tools/kde.py restore

@@ -1,7 +1,7 @@
 """KDE colour schemes: PawnCyberpunk (dark) and PawnCyberpunkLight."""
 from __future__ import annotations
 
-from .common import Out, contrast, kde, mix
+from .common import Out, contrast, kde, mix, names
 
 
 def readable(color: str, bg: str, ratio: float = 4.5) -> str:
@@ -130,8 +130,9 @@ def _scheme(t: dict, mode: str) -> tuple[str, str, str]:
         lines += [f"{k}={v}" for k, v in sorted(sets[name].items())]
         lines.append("")
 
-    scheme_id = "PawnCyberpunk" if dark else "PawnCyberpunkLight"
-    label = "Pawn Cyberpunk" if dark else "Pawn Cyberpunk Light"
+    n = names(t)
+    scheme_id = n.camel if dark else "PawnCyberpunkLight"
+    label = n.title if dark else "Pawn Cyberpunk Light"
     title_fg = ink.get("header_text", ink["text"])
     lines += [
         "[General]",
@@ -155,6 +156,7 @@ def _scheme(t: dict, mode: str) -> tuple[str, str, str]:
 
 
 def build(t: dict, out: Out) -> None:
-    for mode in ("dark", "light"):
+    # a variant only redefines the dark set
+    for mode in (("dark",) if t.get("_variant") else ("dark", "light")):
         scheme_id, text, _ = _scheme(t, mode)
         out.write(f"color-schemes/{scheme_id}.colors", text)

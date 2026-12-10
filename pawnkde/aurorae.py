@@ -12,11 +12,10 @@ from __future__ import annotations
 
 import json
 
-from .common import Out, kde, mix
+from .common import Out, kde, mix, names
 from .plasma import svgz
 from .svgframe import _n
 
-NAME = "PawnCyberpunk"
 
 
 def _clip(x: float, y: float, w: float, h: float, tile: tuple[float, float, float, float]) -> tuple | None:
@@ -198,6 +197,7 @@ def button(t: dict, kind: str, w: int, h: int) -> str:
 
 
 def build(t: dict, out: Out) -> None:
+    NAME = names(t).camel
     base = f"aurorae/themes/{NAME}"
     defs: list[str] = []
     blocks = []
@@ -271,7 +271,7 @@ PaddingRight=14
     meta = {
         "KPlugin": {
             "Id": NAME,
-            "Name": "Pawn Cyberpunk",
+            "Name": names(t).title,
             "Description": "Neon hairline frame with a notched corner and a soft glow",
             "License": "MIT",
             "Authors": [{"Name": "Pawn"}],
@@ -281,7 +281,7 @@ PaddingRight=14
     out.write(f"{base}/metadata.json", json.dumps(meta, indent=2) + "\n")
     out.write(
         f"{base}/metadata.desktop",
-        "[Desktop Entry]\nName=Pawn Cyberpunk\nComment=Neon hairline frame with a notched corner and a soft glow\n"
+        f"[Desktop Entry]\nName={names(t).title}\nComment=Neon hairline frame with a notched corner and a soft glow\n"
         f"X-KDE-PluginInfo-Name={NAME}\nX-KDE-PluginInfo-Version=0.1\nX-KDE-PluginInfo-License=MIT\n"
         "X-KDE-PluginInfo-EnabledByDefault=true\n",
     )

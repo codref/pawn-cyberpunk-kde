@@ -13,9 +13,30 @@ The style itself is in [`style/CYBERPUNK.md`](style/CYBERPUNK.md) (spec) and [`s
 | Window decoration (Aurorae) `PawnCyberpunk` | `~/.local/share/aurorae/themes` | Neon frame and glow when active, steel when inactive, notched title bar |
 | Kvantum `PawnCyberpunk` | `~/.config/Kvantum` | Qt widget style. Needs `kvantum` installed. |
 | Konsole `PawnCyberpunk` | `~/.local/share/konsole` | Scheme and profile |
+| Icons: Papirus-Dark, cyan folders | (your existing Papirus-Dark) | Needs `papirus-icon-theme` and `papirus-folders` |
 | Wallpaper `PawnGrid` | `~/.local/share/wallpapers` | Grid, scanlines and vignette |
 | Splash and global theme `org.pawn.cyberpunk` | `~/.local/share/plasma/look-and-feel` | One click in System Settings → Global Theme. Leaves your panel layout alone. |
 | SDDM login `pawn-cyberpunk` | `/usr/share/sddm/themes` | System-wide. You run the sudo commands yourself. |
+
+## Variants: Black and Carbon
+
+Every layer except SDDM comes in two versions, and both are installed:
+
+| | Black (default) | Carbon |
+|---|---|---|
+| Surfaces | `#070b10` page, `#0d141c` panels | graphite: `#1f1f1f` page, `#262626` panels, `#303030` raised |
+| Text | `#e7f4fb` (17.6:1 on the page) | `#e2e2e2` (12.7:1), softer greys for secondary text |
+| Accents | neon `#5ce1ff`, hot `#ff4d9a` | toned down: `#6fd2ea`, `#ee6aa0` |
+| Names | `PawnCyberpunk`, `pawn-cyberpunk`, `org.pawn.cyberpunk`, `PawnGrid` | the same with `Carbon` / `-carbon` / `.carbon` |
+
+Carbon lowers the contrast for long reading, like the dark theme of Claude Code; every text colour still passes 4.5:1. Switch with:
+
+```bash
+make apply VARIANT=carbon   # Carbon
+make apply                  # back to Black
+```
+
+or pick *Pawn Cyberpunk Carbon* in System Settings → Global Theme. The values live under `variants.carbon` in `style/tokens.json`, as overrides of the dark set; add another entry there and `build.py` builds a new variant.
 
 ## Install
 
@@ -28,7 +49,7 @@ make install        # check deps, build, install into your home, apply every lay
 make sddm-install   # optional: login screen (sudo)
 ```
 
-`make install` needs no root. Missing optional pieces (Kvantum, the JetBrains Mono Nerd Font, Papirus icons, ImageMagick) don't stop it: that layer is skipped, or KDE falls back to a default. Run `make deps` to see what's missing.
+`make install` needs no root. Missing optional pieces (Kvantum, the JetBrains Mono Nerd Font, Papirus icons, papirus-folders, ImageMagick) don't stop it: that layer is skipped, or KDE falls back to a default. Run `make deps` to see what's missing.
 
 ## Wallpaper command
 
@@ -59,7 +80,9 @@ make compare        # drift report against ../pawnai/portal (read-only)
 
 `apply` saves your current settings to `~/.local/state/pawn-cyberpunk-kde/previous.json` the first time it runs. `restore` applies them again: colour scheme, widget style, Plasma theme, window decoration, splash, Konsole default profile, fixed font, Kvantum theme and wallpaper.
 
-Apply layers: `colors plasma kvantum aurorae konsole fonts wallpaper splash`.
+Apply layers: `colors plasma kvantum aurorae konsole fonts icons wallpaper splash`.
+
+`icons` sets Papirus-Dark and turns its folders cyan with `papirus-folders` (theme and colour in `icons` in `style/tokens.json`). It needs no root when Papirus-Dark has a copy in `~/.local/share/icons`; otherwise it prints the `sudo papirus-folders` command. `restore` puts the previous folder colour back.
 
 Kvantum installed later: `make apply LAYERS=kvantum`, then restart your Qt apps.
 

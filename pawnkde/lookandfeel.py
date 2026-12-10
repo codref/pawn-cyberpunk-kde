@@ -5,20 +5,21 @@ import json
 import shutil
 import subprocess
 
-from .common import Out, mix, template
+from .common import Out, mix, names, template
 from .wallpaper import render, svg
 
-ID = "org.pawn.cyberpunk"
 
 
 def build(t: dict, out: Out) -> None:
     d = t["dark"]
+    n = names(t)
+    ID = n.lnf
     base = f"look-and-feel/{ID}"
     meta = {
         "KPackageStructure": "Plasma/LookAndFeel",
         "KPlugin": {
             "Id": ID,
-            "Name": "Pawn Cyberpunk",
+            "Name": n.title,
             "Description": "Black glass, hairline neon, notched corners. From the Pawn Portal cyberpunk skin.",
             "License": "MIT",
             "Version": "0.1",
@@ -28,17 +29,17 @@ def build(t: dict, out: Out) -> None:
     out.write(f"{base}/metadata.json", json.dumps(meta, indent=2) + "\n")
 
     # No layouts/ directory: applying the theme never touches the panel layout.
-    defaults = """[kdeglobals][KDE]
+    defaults = f"""[kdeglobals][KDE]
 widgetStyle=kvantum
 
 [kdeglobals][General]
-ColorScheme=PawnCyberpunk
+ColorScheme={n.camel}
 
 [kdeglobals][Icons]
 Theme=Papirus-Dark
 
 [plasmarc][Theme]
-name=pawn-cyberpunk
+name={n.kebab}
 
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors
@@ -51,13 +52,13 @@ LayoutName=org.kde.breeze.desktop
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__PawnCyberpunk
+theme=__aurorae__svg__{n.camel}
 
 [KSplash]
-Theme=org.pawn.cyberpunk
+Theme={ID}
 
 [Wallpaper]
-Image=PawnGrid
+Image={n.grid}
 """
     out.write(f"{base}/contents/defaults", defaults)
 
@@ -101,6 +102,7 @@ Image=PawnGrid
 
 def _preview(t: dict, w: int, h: int) -> str:
     """Wallpaper plus a mock window and panel, enough to recognise the theme."""
+    n = names(t)
     d = t["dark"]
     s, a = d["surface"], d["accent"]
     neon, hot = a["neon"], a["hot"]
@@ -111,7 +113,7 @@ def _preview(t: dict, w: int, h: int) -> str:
     <polygon points="150,70 482,70 490,78 490,280 150,280" fill="{s['panel']}" stroke="{neon}" stroke-opacity="0.85"/>
     <rect x="151" y="71" width="330" height="20" fill="{s['page']}"/>
     <rect x="151" y="91" width="338" height="1" fill="{neon}" fill-opacity="0.35"/>
-    <text x="162" y="85" font-family="{t['type']['mono']}" font-size="9" fill="{d['ink']['header_text']}">Pawn Cyberpunk</text>
+    <text x="162" y="85" font-family="{t['type']['mono']}" font-size="9" fill="{d['ink']['header_text']}">{n.title}</text>
     <path d="M470,77 l6,6 m0,-6 l-6,6" stroke="{hot}" stroke-width="1.3"/>
     <rect x="160" y="102" width="90" height="170" fill="{s['page']}"/>
     <text x="168" y="118" font-family="{t['type']['mono']}" font-size="7" fill="{hot}">//</text>

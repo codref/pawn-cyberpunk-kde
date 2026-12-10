@@ -5,7 +5,7 @@ import json
 import shutil
 import subprocess
 
-from .common import Out, rgb
+from .common import Out, names, rgb
 
 SIZES = [(1920, 1080), (2560, 1440), (3840, 2160), (1920, 1200), (2560, 1600)]
 
@@ -128,11 +128,12 @@ def render(svg_path, png_path, w: int, h: int) -> bool:
 
 
 def build(t: dict, out: Out) -> None:
-    base = "wallpapers/PawnGrid"
+    n = names(t)
+    base = f"wallpapers/{n.grid}"
     meta = {
         "KPlugin": {
-            "Id": "PawnGrid",
-            "Name": "Pawn Grid",
+            "Id": n.grid,
+            "Name": n.grid_title,
             "Description": "Neon grid, scanlines and vignette from the Pawn Cyberpunk style",
             "License": "MIT",
             "Authors": [{"Name": "Pawn"}],

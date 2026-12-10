@@ -1,6 +1,7 @@
 """Shared helpers: token loading, colour maths, file output."""
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +13,45 @@ TEMPLATES = ROOT / "templates"
 
 def load_tokens(path: Path = TOKENS) -> dict:
     return json.loads(path.read_text())
+
+
+def _merge(base: dict, over: dict) -> dict:
+    for k, v in over.items():
+        base[k] = _merge(base.get(k, {}), v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
+    return base
+
+
+def variants(t: dict) -> list[str]:
+    return list(t.get("variants", {}))
+
+
+def variant(t: dict, key: str) -> dict:
+    """Tokens for a variant: its `dark` overrides merged over the base dark set.
+    Every generator reads t["dark"], so it builds the variant unchanged."""
+    v = t["variants"][key]
+    out = copy.deepcopy(t)
+    _merge(out["dark"], copy.deepcopy(v.get("dark", {})))
+    out["_variant"] = {"key": key, "label": v["label"], "description": v.get("description", "")}
+    return out
+
+
+@dataclass(frozen=True)
+class Names:
+    camel: str      # PawnCyberpunk[Carbon]: colour scheme, Kvantum, Aurorae, Konsole
+    kebab: str      # pawn-cyberpunk[-carbon]: Plasma theme
+    lnf: str        # org.pawn.cyberpunk[.carbon]: global theme + splash
+    grid: str       # PawnGrid[Carbon]: wallpaper package
+    title: str      # Pawn Cyberpunk[ Carbon]
+    grid_title: str  # Pawn Grid[ Carbon]
+
+
+def names(t: dict) -> Names:
+    v = t.get("_variant")
+    if not v:
+        return Names("PawnCyberpunk", "pawn-cyberpunk", "org.pawn.cyberpunk", "PawnGrid", "Pawn Cyberpunk", "Pawn Grid")
+    label, key = v["label"], v["key"]
+    return Names(f"PawnCyberpunk{label}", f"pawn-cyberpunk-{key}", f"org.pawn.cyberpunk.{key}",
+                 f"PawnGrid{label}", f"Pawn Cyberpunk {label}", f"Pawn Grid {label}")
 
 
 def rgb(hex_color: str) -> tuple[int, int, int]:

@@ -53,6 +53,10 @@ Gradients pair these: synthwave (hot→violet), glacier (neon→ice), acid (toxi
 ### Status fills (white label)
 positive `#0f9e74` · negative `#d6245e` · warning `#c77a00` · info `#0c6a80`
 
+### Carbon variant
+
+A lower-contrast reading variant (`variants.carbon` in tokens.json) keeps every recipe below and swaps only the dark values: graphite surfaces (`#171717` void, `#1f1f1f` page, `#262626` panel, `#303030` raised), neutral ink (`#e2e2e2` text, `#bdbdbd` muted, `#8f8f8f` dim), softened accents (neon `#6fd2ea`, hot `#ee6aa0`, fill `#14687a`) and a slightly stronger border alpha (0.32) so hairlines still read on grey. It is not part of the portal; `compare_portal.py` ignores it.
+
 ## Component recipes
 
 - **Row / list item:** 2px radius. On hover, an inset 1px hairline at neon 30%. When selected, a gradient from neon 16% to transparent over 85% of the width, an inset 2px neon left bar, and (dark only) an 8px neon text glow.

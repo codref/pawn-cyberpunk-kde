@@ -13,9 +13,11 @@ import shutil
 import sys
 from pathlib import Path
 
-from pawnkde.common import ROOT, Out, load_tokens
+from pawnkde.common import ROOT, Out, load_tokens, variant, variants
 
 LAYERS = ["colors", "konsole", "wallpaper", "plasma", "aurorae", "kvantum", "lookandfeel", "sddm"]
+# layers built again for each variant in tokens.json "variants" (one login screen is enough)
+VARIANT_LAYERS = [x for x in LAYERS if x != "sddm"]
 
 
 def main() -> int:
@@ -40,6 +42,11 @@ def main() -> int:
         mod = importlib.import_module(f"pawnkde.{name}")
         mod.build(tokens, out)
         print(f"{name:12s} {sum(1 for p in out.written if p.is_file())} files so far")
+    for key in variants(tokens):
+        vt = variant(tokens, key)
+        for name in (x for x in chosen if x in VARIANT_LAYERS):
+            importlib.import_module(f"pawnkde.{name}").build(vt, out)
+        print(f"{'+' + key:12s} {sum(1 for p in out.written if p.is_file())} files so far")
     return 0
 
 

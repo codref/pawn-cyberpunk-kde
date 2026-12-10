@@ -5,10 +5,9 @@ come from FRAME so they cannot drift.
 """
 from __future__ import annotations
 
-from .common import Out, mix
+from .common import Out, mix, names
 from .svgframe import Frame, Paint, Sheet, _n, add_frame, kvantum_names
 
-NAME = "PawnCyberpunk"
 STATES = ("normal", "focused", "pressed", "toggled", "disabled")
 # Popup shadow thickness. Without our own `<element>-shadow-*` tiles Kvantum
 # falls back to its default grey, rounded shadow (a thick grey border).
@@ -187,6 +186,7 @@ def build(t: dict, out: Out) -> None:
               f'<polygon points="2.5,2.5 10.5,2.5 13.5,5.5 13.5,13.5 2.5,13.5" fill="{page}" stroke="{edge}" stroke-opacity="{ea}"/>'
               f'<rect x="7" y="5" width="2" height="6" fill="{edge}" fill-opacity="{ea}"/>')
 
+    NAME = names(t).camel
     out.write(f"Kvantum/{NAME}/{NAME}.svg", sh.render())
     out.write(f"Kvantum/{NAME}/{NAME}.kvconfig", _kvconfig(t))
 

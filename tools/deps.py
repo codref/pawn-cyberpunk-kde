@@ -20,6 +20,7 @@ DEPS = [
     ("Kvantum widget style", ("exe", "kvantummanager"), "kvantum", False),
     ("JetBrainsMono Nerd Font", ("font", "JetBrainsMono Nerd Font"), "ttf-jetbrains-mono-nerd", False),
     ("Papirus icons", ("pkg", "papirus-icon-theme"), "papirus-icon-theme", False),
+    ("papirus-folders (cyan folders)", ("exe", "papirus-folders"), "papirus-folders", False),
     ("ImageMagick (JPEG preview)", ("exe", "magick"), "imagemagick", False),
     ("xmllint (make check)", ("exe", "xmllint"), "libxml2", False),
 ]

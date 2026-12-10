@@ -1,10 +1,11 @@
 """Konsole colour scheme + profile. Normal ANSI = deep swatches, bright = neon."""
 from __future__ import annotations
 
-from .common import Out, kde, mix
+from .common import Out, kde, mix, names
 
 
 def build(t: dict, out: Out) -> None:
+    n = names(t)
     d, l = t["swatch"]["dark"], t["swatch"]["light"]
     s, ink = t["dark"]["surface"], t["dark"]["ink"]
     bg, fg = s["page"], ink["text"]
@@ -47,12 +48,12 @@ def build(t: dict, out: Out) -> None:
         "WallpaperOpacity=1",
         "",
     ]
-    out.write("konsole/PawnCyberpunk.colorscheme", "\n".join(lines))
+    out.write(f"konsole/{n.camel}.colorscheme", "\n".join(lines))
 
     mono = t["type"]["mono"]
     neon = t["dark"]["accent"]["neon"]
     profile = f"""[Appearance]
-ColorScheme=PawnCyberpunk
+ColorScheme={n.camel}
 Font={mono},11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [Cursor Options]
@@ -62,10 +63,10 @@ CustomCursorTextColor={kde(bg)}
 UseCustomCursorColor=true
 
 [General]
-Name=Pawn Cyberpunk
+Name={n.title}
 Parent=FALLBACK/
 
 [Interaction Options]
 TextEditorCmd=6
 """
-    out.write("konsole/PawnCyberpunk.profile", profile)
+    out.write(f"konsole/{n.camel}.profile", profile)

@@ -10,10 +10,9 @@ import io
 import json
 
 from . import colors as colors_layer
-from .common import Out, mix
+from .common import Out, mix, names
 from .svgframe import Frame, Paint, Sheet, add_frame, element, plasma_names
 
-THEME = "pawn-cyberpunk"
 
 
 def svgz(text: str) -> bytes:
@@ -38,7 +37,8 @@ def build(t: dict, out: Out) -> None:
     neon, hot = a["neon"], a["hot"]
     sw = t["swatch"]["dark"]
     notch = t["shape"]["notch_control"]
-    base = f"plasma/desktoptheme/{THEME}"
+    n = names(t)
+    base = f"plasma/desktoptheme/{n.kebab}"
 
     def surface_frames(alpha_scale: float) -> dict[str, str]:
         """Dialog / panel / tooltip / widget background at a given opacity."""
@@ -180,14 +180,14 @@ def build(t: dict, out: Out) -> None:
     out.write(f"{base}/colors", scheme)
     out.write(
         f"{base}/plasmarc",
-        "[Wallpaper]\ndefaultWallpaperTheme=PawnGrid\ndefaultFileSuffix=.png\n"
+        f"[Wallpaper]\ndefaultWallpaperTheme={n.grid}\ndefaultFileSuffix=.png\n"
         "defaultWidth=1920\ndefaultHeight=1080\n\n[AdaptiveTransparency]\nenabled=true\n\n"
         "[ContrastEffect]\nenabled=true\ncontrast=0.4\nintensity=0.6\nsaturation=1.6\n",
     )
     meta = {
         "KPlugin": {
-            "Id": THEME,
-            "Name": "Pawn Cyberpunk",
+            "Id": n.kebab,
+            "Name": n.title,
             "Description": "Black glass, hairline neon, notched corners. From the Pawn Portal cyberpunk skin.",
             "Category": "Plasma Theme",
             "License": "MIT",
