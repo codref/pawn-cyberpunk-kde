@@ -162,21 +162,36 @@ def main() -> int:
 
     if "--menu" in sys.argv:
         # pop a context menu on its own so it can be screenshotted
+        # Dolphin-like: theme icons, shortcuts, a submenu that opens on its own
+        from PySide6.QtGui import QIcon, QKeySequence
         ctx = QMenu(win)
-        ctx.addAction("Open")
-        ctx.addAction("Open With…")
+
+        def add(menu, text, icon=None, keys=None):
+            act = menu.addAction(QIcon.fromTheme(icon) if icon else QIcon(), text)
+            if keys:
+                act.setShortcut(QKeySequence(keys))
+            return act
+
+        add(ctx, "Open in New Tab", "tab-new")
+        add(ctx, "Open in New Window", "window-new")
+        sub = ctx.addMenu(QIcon.fromTheme("system-run"), "Open Folder With")
+        for name, icon in (("Kate", "kate"), ("Filelight", "filelight"), ("Other Application…", "")):
+            add(sub, name, icon)
         ctx.addSeparator()
-        sub = ctx.addMenu("Copy To")
-        sub.addAction("Home")
-        chk = ctx.addAction("Show Hidden")
+        add(ctx, "Cut", "edit-cut", "Ctrl+X")
+        add(ctx, "Copy", "edit-copy", "Ctrl+C")
+        add(ctx, "Copy Location", "edit-copy-path", "Ctrl+Alt+C")
+        add(ctx, "Rename…", "edit-rename", "F2")
+        chk = add(ctx, "Show Hidden", None, "Ctrl+H")
         chk.setCheckable(True)
         chk.setChecked(True)
-        dis = ctx.addAction("Paste")
-        dis.setEnabled(False)
+        add(ctx, "Paste", "edit-paste", "Ctrl+V").setEnabled(False)
         ctx.addSeparator()
-        ctx.addAction("Properties")
+        add(ctx, "Move to Trash", "user-trash", "Del")
+        add(ctx, "Properties", "document-properties", "Alt+Return")
         QTimer.singleShot(800, lambda: ctx.popup(win.mapToGlobal(win.rect().center())))
-        QTimer.singleShot(1200, lambda: ctx.setActiveAction(ctx.actions()[1]))
+        QTimer.singleShot(1200, lambda: ctx.setActiveAction(sub.menuAction()))
+        QTimer.singleShot(1500, lambda: sub.popup(ctx.mapToGlobal(ctx.actionGeometry(sub.menuAction()).topRight())))
 
     if "--quit-after" in sys.argv:
         QTimer.singleShot(int(float(sys.argv[sys.argv.index("--quit-after") + 1]) * 1000), app.quit)

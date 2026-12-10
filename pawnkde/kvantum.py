@@ -6,14 +6,17 @@ come from FRAME so they cannot drift.
 from __future__ import annotations
 
 from .common import Out, mix
-from .svgframe import Frame, Paint, Sheet, _glow, _n, add_frame, kvantum_names
+from .svgframe import Frame, Paint, Sheet, _n, add_frame, kvantum_names
 
 NAME = "PawnCyberpunk"
 STATES = ("normal", "focused", "pressed", "toggled", "disabled")
 # Popup shadow thickness. Without our own `<element>-shadow-*` tiles Kvantum
 # falls back to its default grey, rounded shadow (a thick grey border).
-SHADOW = 8
-MENU_FRAME = 8  # frame.* of [Menu]
+# No popup shadow: Kvantum stretches the shadow across frame + depth, which
+# covers the menu's own hairline with a solid band. The style keeps glow for
+# active elements anyway; popups are a crisp notched hairline.
+SHADOW = 0
+MENU_FRAME = 5  # frame.* of [Menu]
 TOOLTIP_FRAME = 6  # frame.* of [ToolTip]
 
 
@@ -80,11 +83,11 @@ def build(t: dict, out: Out) -> None:
         "pressed": dict(fill=P(neon, 0.18), accents=left()),
         "toggled": dict(fill=P(neon, 0.14), accents=left()),
     })
-    frames("menu", MENU_FRAME, {"normal": dict(fill=P(page), border=P(neon, 0.5))}, notch=6)
+    frames("menu", MENU_FRAME, {"normal": dict(fill=P(page), border=P(neon, 0.5))}, notch=5)
     # the highlighted item is drawn with a state Kvantum doesn't document
     # clearly; give focused, pressed and toggled the same lit row
     lit = dict(fill=P(neon, 0.14), accents=left())
-    frames("menuitem", 3, {"focused": lit, "pressed": lit, "toggled": lit})
+    frames("menuitem", 2, {"focused": lit, "pressed": lit, "toggled": lit})
     frames("menubaritem", 3, {
         "focused": dict(fill=P(neon, 0.1)),
         "pressed": dict(fill=P(neon, 0.18), accents=bottom()),
@@ -122,22 +125,6 @@ def build(t: dict, out: Out) -> None:
     frames("statusbar", 2, {"normal": dict(fill=P(panel), accents={"top": (P(neon, 0.2), 1)})})
     frames("dock", 4, {"normal": dict(fill=P(panel), border=P(neon, 0.15))})
     frames("splitter-grip", 1, {"normal": dict(fill=P(neon, 0.15)), "focused": dict(fill=P(neon, 0.8))})
-
-    # Popup glow: Kvantum draws `{frame element}-shadow-*` around menus and
-    # tooltips, sized by `{element}-shadow-hint-{side}` and *_shadow_depth.
-    # Kvantum paints each shadow strip (frame width + shadow depth) wide, scaled
-    # by hint size / tile size. The hint must be depth/(frame+depth) of the tile,
-    # or the glow is drawn over the popup's own frame and hides the hairline.
-    for element, alpha, frame in (("menu", 0.22, MENU_FRAME), ("tooltip", 0.26, TOOLTIP_FRAME)):
-        glow = Frame(mid=4, glow=P(neon, alpha), glow_size=SHADOW, glow_hint_prefix=f"{element}-shadow-")
-        h = _n(SHADOW * SHADOW / (frame + SHADOW))
-        hints = "".join(
-            f'<rect id="{element}-shadow-hint-{side}" x="{60 + i * 12}" y="0" '
-            f'width="{2 if side in ("top", "bottom") else h}" height="{h if side in ("top", "bottom") else 2}" '
-            f'fill="#ff00ff" fill-opacity="0.01"/>'
-            for i, side in enumerate(("top", "right", "bottom", "left"))
-        )
-        sh.add_raw(_glow(sh, glow, None, 0, 0) + hints, 120, SHADOW * 2 + 4)
 
     # Window interior: the portal's 28px grid, tiled (interior.x/y.patternsize)
     g = t["texture"]["grid_size"]
@@ -405,8 +392,8 @@ blur_only_active_window=false
         section("ScrollbarSlider", "scrollbarslider", 2, extra="frame.expansion=0"),
         section("ScrollbarGroove", "scrollbargroove", 2, extra="frame.expansion=0"),
         section("Menu", "menu", MENU_FRAME, std, extra="frame.expansion=0", margins=(2, 2, 2, 2)),
-        section("MenuItem", "menuitem", 3, {"normal": text, "focus": neon, "press": neon, "toggle": neon,
-                                            "disabled": disabled}, "arrow", margins=(3, 3, 6, 6)),
+        section("MenuItem", "menuitem", 2, {"normal": text, "focus": neon, "press": neon, "toggle": neon,
+                                            "disabled": disabled}, "arrow", margins=(2, 2, 6, 12)),
         section("MenuBar", None, 0, extra="frame=false\ninterior=false"),
         section("MenuBarItem", "menubaritem", 3, std, margins=(3, 3, 6, 6)),
         section("TitleBar", None, 0, {"normal": text, "focus": neon}, extra="frame=false\ninterior=false"),
